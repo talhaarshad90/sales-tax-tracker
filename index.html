@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sales Tax Return & FBR Credentials Tracker (2025–2026)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+  <!-- SheetJS CDN for reliable Excel export -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+</head>
+<body>
+  <div class="app-container">
+    <!-- Top Header -->
+    <header class="top-header">
+      <div class="header-left">
+        <div class="badge-tag">FBR IRIS PORTAL MANAGER</div>
+        <h1>Monthly Sales Tax Return Tracker</h1>
+        <p class="subtitle">Client Portal Credentials &amp; Monthly Return Filing Status (Tax Year 2025–2026)</p>
+      </div>
+      <div class="header-actions">
+        <button id="btnAddCompany" class="btn btn-primary">+ Add Company</button>
+        <button id="btnAddMonth" class="btn btn-secondary">+ Add Month</button>
+        <button id="btnManageMonths" class="btn btn-danger-outline">Manage / Remove Months</button>
+        <button id="btnExportExcel" class="btn btn-success">Export Excel (.xlsx)</button>
+        <div class="dropdown-wrapper">
+          <button id="btnBackupMenu" class="btn btn-outline">Backup / Restore ▾</button>
+          <div id="backupDropdown" class="dropdown-menu hidden">
+            <button id="btnDownloadJson" type="button">Download JSON Backup</button>
+            <label for="inputRestoreJson" class="file-upload-label">Restore from JSON</label>
+            <input type="file" id="inputRestoreJson" accept=".json" hidden />
+            <hr />
+            <button id="btnResetDefault" type="button" class="text-danger">Reset to Default Data</button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Summary KPI Cards -->
+    <section class="summary-section">
+      <div class="summary-toolbar">
+        <span class="summary-title">Monthly Status Overview:</span>
+        <select id="summaryMonthSelect" class="month-select"></select>
+      </div>
+      <div class="kpi-grid" id="kpiGrid">
+        <!-- Populated by JS -->
+      </div>
+    </section>
+
+    <!-- Filter & Search Bar -->
+    <section class="controls-bar">
+      <div class="search-box">
+        <input type="text" id="searchInput" placeholder="Search by Company Name or User ID..." />
+      </div>
+      <div class="filter-group">
+        <label for="statusFilter">Filter Status:</label>
+        <select id="statusFilter">
+          <option value="ALL">All Statuses</option>
+          <option value="Unsubmitted">Unsubmitted</option>
+          <option value="PSID Sent">PSID Sent</option>
+          <option value="PSID Submitted">PSID Submitted</option>
+          <option value="Annex C">Annex C</option>
+          <option value="Annex F&J Completed">Annex F&J Completed</option>
+          <option value="Submitted">Submitted</option>
+        </select>
+        <label class="toggle-passwords">
+          <input type="checkbox" id="togglePasswords" checked />
+          <span>Show Passwords &amp; PINs</span>
+        </label>
+      </div>
+    </section>
+
+    <!-- Main Data Table -->
+    <main class="table-wrapper">
+      <table id="trackerTable">
+        <thead id="tableHead">
+          <!-- Populated dynamically -->
+        </thead>
+        <tbody id="tableBody">
+          <!-- Populated dynamically -->
+        </tbody>
+      </table>
+    </main>
+
+    <footer class="app-footer">
+      <span>All changes are automatically saved locally in your browser.</span>
+      <span id="lastSavedText">Saved</span>
+    </footer>
+  </div>
+
+  <!-- Add / Edit Company Modal -->
+  <div id="companyModal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="modalTitle">Add New Company</h2>
+        <button id="closeModalBtn" class="close-btn">&times;</button>
+      </div>
+      <form id="companyForm">
+        <input type="hidden" id="editCompanyId" />
+        <div class="form-group">
+          <label for="compName">Company Name *</label>
+          <input type="text" id="compName" required placeholder="e.g., Umair Trader" />
+        </div>
+        <div class="form-group">
+          <label for="compUserId">User ID / CNIC / NTN *</label>
+          <input type="text" id="compUserId" required placeholder="e.g., 3310083724359" />
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="compPassword">Password *</label>
+            <input type="text" id="compPassword" required placeholder="Portal Password" />
+          </div>
+          <div class="form-group">
+            <label for="compPin">PIN *</label>
+            <input type="text" id="compPin" required placeholder="4-digit PIN or Name" />
+          </div>
+        </div>
+        <div class="modal-actions">
+          <button type="button" id="cancelModalBtn" class="btn btn-outline">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Company</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Add Month Modal -->
+  <div id="monthModal" class="modal-backdrop hidden">
+    <div class="modal-card modal-sm">
+      <div class="modal-header">
+        <h2>Add New Tax Month</h2>
+        <button id="closeMonthModalBtn" class="close-btn">&times;</button>
+      </div>
+      <form id="monthForm">
+        <div class="form-row">
+          <div class="form-group">
+            <label for="newMonthName">Month</label>
+            <select id="newMonthName" required>
+              <option value="January">January</option>
+              <option value="February">February</option>
+              <option value="March">March</option>
+              <option value="April">April</option>
+              <option value="May">May</option>
+              <option value="June">June</option>
+              <option value="July">July</option>
+              <option value="August">August</option>
+              <option value="September">September</option>
+              <option value="October">October</option>
+              <option value="November">November</option>
+              <option value="December">December</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="newMonthYear">Year</label>
+            <select id="newMonthYear" required>
+              <option value="2025">2025</option>
+              <option value="2026" selected>2026</option>
+              <option value="2027">2027</option>
+            </select>
+          </div>
+        </div>
+        <div class="modal-actions">
+          <button type="button" id="cancelMonthModalBtn" class="btn btn-outline">Cancel</button>
+          <button type="submit" class="btn btn-primary">Add Column</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Manage / Remove Months Modal -->
+  <div id="manageMonthsModal" class="modal-backdrop hidden">
+    <div class="modal-card modal-sm">
+      <div class="modal-header">
+        <h2>Manage Tax Month Columns</h2>
+        <button id="closeManageMonthsBtn" class="close-btn">&times;</button>
+      </div>
+      <p class="modal-desc">Remove any month column you no longer need from the tracker:</p>
+      <ul id="monthListContainer" class="month-manage-list">
+        <!-- Populated dynamically -->
+      </ul>
+      <div class="modal-actions">
+        <button type="button" id="doneManageMonthsBtn" class="btn btn-primary">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast hidden">Copied to clipboard!</div>
+
+  <script src="js/app.js"></script>
+</body>
+</html>
